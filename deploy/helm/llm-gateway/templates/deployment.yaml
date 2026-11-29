@@ -14,8 +14,6 @@ spec:
       labels:
         {{- include "llm-gateway.selectorLabels" . | nindent 8 }}
         {{- with .Values.podLabels }}{{ toYaml . | nindent 8 }}{{- end }}
-      annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       serviceAccountName: {{ include "llm-gateway.fullname" . }}
       securityContext:
@@ -58,4 +56,4 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: {{ include "llm-gateway.fullname" . }}
+            name: {{ include "llm-gateway.configMapName" . }}

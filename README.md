@@ -122,7 +122,8 @@ The chart runs non-root with a read-only filesystem, all capabilities dropped an
 shell in the image (distroless). It includes an HPA, a PodDisruptionBudget, zone
 spreading, a NetworkPolicy (clients by namespace label; the admin port only for
 `monitoring`) and an optional ServiceMonitor. It refuses to render without a gateway
-config.
+config. Each config gets its own immutable ConfigMap, named after a hash of its content,
+so a canary or a rollback never hands one ReplicaSet's pods another's config (ADR 0005).
 
 ## Metrics
 
@@ -146,6 +147,7 @@ config.
 | [0002](docs/adr/0002-gateway-owned-fallback.md) | The gateway owns retries, fallback and circuit breaking; SDK retries are off |
 | [0003](docs/adr/0003-in-memory-limits.md) | In-memory limits per replica now; a shared store for multi-replica exactness |
 | [0004](docs/adr/0004-redact-before-egress.md) | Redact or block personal data before it leaves the network |
+| [0005](docs/adr/0005-config-per-revision.md) | One immutable ConfigMap per config, so rollbacks restore config too |
 
 ## Current limits
 
@@ -163,6 +165,7 @@ config.
 - Per-team authentication with OIDC tokens (Entra ID, Google, AWS IAM Identity Center) alongside API keys.
 - Prompt caching passthrough for Claude (`cache_control`) and cache-hit metrics.
 - Request and response size limits per team, and a streaming time-to-first-token metric.
+- Clean up config ConfigMaps that no ReplicaSet references any more (ADR 0005).
 
 ## Development
 

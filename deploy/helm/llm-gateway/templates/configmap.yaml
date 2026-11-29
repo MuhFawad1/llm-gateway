@@ -1,9 +1,18 @@
 {{- if not .Values.config }}{{ fail "set .Values.config: the gateway configuration (see configs/production.example.yaml)" }}{{- end }}
+# Immutable and named after its content. A config change creates a new ConfigMap, and
+# with it a new ReplicaSet; the previous one is kept, so the old pods (stable pods during
+# a canary, or the target of a rollback) still have their config. Old revisions are not
+# pruned by Helm or Argo CD; see docs/adr/0005-config-per-revision.md.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "llm-gateway.fullname" . }}
+  name: {{ include "llm-gateway.configMapName" . }}
   labels: {{- include "llm-gateway.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+immutable: true
 data:
   config.yaml: |
     {{- toYaml .Values.config | nindent 4 }}

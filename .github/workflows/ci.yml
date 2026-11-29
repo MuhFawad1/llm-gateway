@@ -80,6 +80,15 @@ jobs:
                 -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
             echo "::endgroup::"
           done
+      - name: Each config gets its own immutable ConfigMap, mounted by the pods
+        run: |
+          render() { helm template gw deploy/helm/llm-gateway -f deploy/helm/values-eks.yaml "$@"; }
+          name=$(render | yq 'select(.kind == "ConfigMap") | .metadata.name')
+          changed=$(render --set config.teams.payments.requests_per_minute=1 | yq 'select(.kind == "ConfigMap") | .metadata.name')
+          mounted=$(render | yq 'select(.kind == "Deployment") | .spec.template.spec.volumes[] | select(.name == "config") | .configMap.name')
+          immutable=$(render | yq 'select(.kind == "ConfigMap") | .immutable')
+          echo "name=${name} changed=${changed} mounted=${mounted} immutable=${immutable}"
+          [ "${name}" != "${changed}" ] && [ "${name}" = "${mounted}" ] && [ "${immutable}" = "true" ]
       - name: Chart refuses to render without a gateway config
         run: |
           if helm template gw deploy/helm/llm-gateway >/dev/null 2>&1; then
