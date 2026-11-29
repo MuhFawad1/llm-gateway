@@ -155,6 +155,15 @@ config.
 - Server-side refusal fallback is enabled on the Claude API only; Bedrock and Vertex AI
   don't offer it.
 
+## Roadmap
+
+- Tool-call translation for Claude targets (OpenAI `tools` / `tool_calls` to Messages API tool use).
+- Shared store for limits and budgets (Redis) so they are exact across replicas (ADR 0003).
+- OpenTelemetry tracing with the GenAI semantic conventions, one span per upstream attempt.
+- Per-team authentication with OIDC tokens (Entra ID, Google, AWS IAM Identity Center) alongside API keys.
+- Prompt caching passthrough for Claude (`cache_control`) and cache-hit metrics.
+- Request and response size limits per team, and a streaming time-to-first-token metric.
+
 ## Development
 
 ```bash
