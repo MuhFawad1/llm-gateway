@@ -98,6 +98,10 @@ type TeamConfig struct {
 	DailyTokenBudget  int64    `yaml:"daily_token_budget"`
 	MonthlyBudgetUSD  float64  `yaml:"monthly_budget_usd"`
 	PII               string   `yaml:"pii"` // redact (default) | block | off
+	// MaxRequestBytes tightens max_body_bytes for this team (0 = gateway default).
+	MaxRequestBytes int64 `yaml:"max_request_bytes"`
+	// MaxTokens rejects requests that ask for more output tokens than this (0 = no team limit).
+	MaxTokens int64 `yaml:"max_tokens"`
 }
 
 // RoutingConfig controls retries and circuit breaking.
@@ -272,6 +276,9 @@ func (c *Config) Validate() error {
 		}
 		if !slices.Contains([]string{"", "redact", "block", "off"}, t.PII) {
 			add("team %s: pii must be redact, block or off", team)
+		}
+		if t.MaxRequestBytes < 0 || t.MaxTokens < 0 {
+			add("team %s: max_request_bytes and max_tokens must not be negative", team)
 		}
 		for _, m := range t.Models {
 			if _, ok := c.Models[m]; !ok && m != "*" {

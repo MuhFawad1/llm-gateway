@@ -34,6 +34,17 @@ type Team struct {
 	Models map[string]bool
 	Policy limits.Policy
 	PII    string // redact | block | off
+	// MaxRequestBytes and MaxTokens are per-team request limits; 0 means no team limit.
+	MaxRequestBytes int64
+	MaxTokens       int64
+}
+
+// bodyLimit is the smaller of the gateway-wide limit and the team's own limit.
+func (t *Team) bodyLimit(gateway int64) int64 {
+	if t.MaxRequestBytes > 0 && t.MaxRequestBytes < gateway {
+		return t.MaxRequestBytes
+	}
+	return gateway
 }
 
 func (t *Team) allowed(alias string) bool { return t.Models["*"] || t.Models[alias] }
@@ -154,12 +165,15 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 
 	var raw map[string]json.RawMessage
 	var chat openai.ChatRequest
-	body := http.MaxBytesReader(w, r.Body, s.maxBody)
+	limit := team.bodyLimit(s.maxBody)
+	body := http.MaxBytesReader(w, r.Body, limit)
 	decoder := json.NewDecoder(body)
 	if err := decoder.Decode(&raw); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			fail(http.StatusRequestEntityTooLarge, "invalid_request_error", "body_too_large", "request body too large")
+			s.metrics.Rejections.WithLabelValues(team.Name, "body_too_large").Inc()
+			fail(http.StatusRequestEntityTooLarge, "invalid_request_error", "body_too_large",
+				fmt.Sprintf("request body is larger than the %d-byte limit", limit))
 			return
 		}
 		fail(http.StatusBadRequest, "invalid_request_error", "invalid_json", "request body is not valid JSON")
@@ -171,6 +185,12 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e.alias, e.stream = chat.Model, chat.Stream
+	if requested, ok := chat.MaxOutputTokens(); ok && team.MaxTokens > 0 && requested > team.MaxTokens {
+		s.metrics.Rejections.WithLabelValues(team.Name, "max_tokens").Inc()
+		fail(http.StatusBadRequest, "invalid_request_error", "max_tokens_exceeded",
+			fmt.Sprintf("max_tokens %d is above team %s's limit of %d", requested, team.Name, team.MaxTokens))
+		return
+	}
 	if !team.allowed(chat.Model) {
 		fail(http.StatusForbidden, "permission_error", "model_not_allowed",
 			fmt.Sprintf("team %s may not use model %s", team.Name, chat.Model))
