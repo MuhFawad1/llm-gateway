@@ -89,6 +89,12 @@ jobs:
           immutable=$(render | yq 'select(.kind == "ConfigMap") | .immutable')
           echo "name=${name} changed=${changed} mounted=${mounted} immutable=${immutable}"
           [ "${name}" != "${changed}" ] && [ "${name}" = "${mounted}" ] && [ "${immutable}" = "true" ]
+      - name: Pods keep serving while their endpoints are removed
+        run: |
+          render() { helm template gw deploy/helm/llm-gateway -f deploy/helm/values-eks.yaml "$@" | yq 'select(.kind == "Deployment") | .spec.template.spec'; }
+          [ "$(render | yq '.containers[0].lifecycle.preStop.sleep.seconds')" = "5" ]
+          [ "$(render | yq '.terminationGracePeriodSeconds')" = "45" ]
+          [ "$(render --set shutdownDelaySeconds=0 | yq '.containers[0].lifecycle')" = "null" ]
       - name: Chart refuses to render without a gateway config
         run: |
           if helm template gw deploy/helm/llm-gateway >/dev/null 2>&1; then

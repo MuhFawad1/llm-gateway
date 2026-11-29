@@ -24,6 +24,12 @@ resources:
   requests: {cpu: 100m, memory: 128Mi}
   limits: {memory: 256Mi}
 
+# On termination, keep accepting connections this long before shutting down, while the
+# pod's removal from Service endpoints reaches every node. The gateway then drains
+# in-flight requests for up to 30 seconds. Uses the native preStop sleep action (the
+# image has no shell). Requires Kubernetes 1.30 or later. 0 turns it off.
+shutdownDelaySeconds: 5
+
 autoscaling:
   enabled: true
   minReplicas: 2
