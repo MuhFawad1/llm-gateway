@@ -102,7 +102,7 @@ Check a file with `llm-gateway -check -config <file>`.
 |---|---|
 | `providers` | `anthropic` (`platform: api \| bedrock \| vertex`), `openai` (`base_url`, `auth`), `mock` |
 | `models` | aliases with ordered `targets`, or a `route` (`simple`, `complex`, `max_simple_prompt_tokens`) |
-| `teams` | `key_env` or `key_sha256`, `models`, `requests_per_minute`, `daily_token_budget`, `monthly_budget_usd`, `pii` |
+| `teams` | `key_env` or `key_sha256`, `models`, `requests_per_minute`, `daily_token_budget`, `monthly_budget_usd`, `pii`, `max_request_bytes` (tightens `max_body_bytes` for the team; 413), `max_tokens` (rejects requests asking for more output tokens; 400) |
 | `pricing` | USD per million tokens per upstream model, for cost metrics and budgets |
 | `routing` | `attempts_per_target`, `backoff`, breaker `failure_threshold` and `cooldown` |
 

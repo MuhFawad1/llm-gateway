@@ -53,6 +53,7 @@ models:
     targets: [{provider: nowhere, model: m}]
 teams:
   t1: {key_env: A, key_sha256: abc, models: [unknown], pii: shout}
+  t2: {key_env: B, max_request_bytes: -1, max_tokens: -5}
 `
 	_, err := Parse([]byte(bad))
 	if err == nil {
@@ -63,6 +64,7 @@ teams:
 		"route must point at aliases with targets", "max_simple_prompt_tokens must be positive",
 		"model empty: needs at least one target", `unknown provider "nowhere"`,
 		"set exactly one of key_env or key_sha256", "64 lowercase hex", "pii must be", `unknown model "unknown"`,
+		"max_request_bytes and max_tokens must not be negative",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("missing %q in:\n%v", want, err)

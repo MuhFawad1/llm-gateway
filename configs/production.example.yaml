@@ -65,6 +65,8 @@ teams:
     daily_token_budget: 20000000
     monthly_budget_usd: 5000
     pii: redact
+    max_request_bytes: 262144   # 256 KiB per request for this team
+    max_tokens: 4096            # reject requests asking for longer answers
   fraud-analytics:
     key_env: GATEWAY_KEY_FRAUD
     models: [claude-opus, self-hosted]

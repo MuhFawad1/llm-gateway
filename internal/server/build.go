@@ -97,6 +97,7 @@ func Build(ctx context.Context, cfg *config.Config, log *slog.Logger, overrides 
 		}
 		teams[hash] = &Team{
 			Name: name, Models: allowed, PII: pii,
+			MaxRequestBytes: t.MaxRequestBytes, MaxTokens: t.MaxTokens,
 			Policy: limits.Policy{
 				RequestsPerMinute: t.RequestsPerMinute,
 				DailyTokenBudget:  t.DailyTokenBudget,

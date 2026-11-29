@@ -47,6 +47,11 @@ teams:
     key_env: TEST_KEY_TINY
     models: [fast]
     requests_per_minute: 1
+  capped:
+    key_env: TEST_KEY_CAPPED
+    models: [fast]
+    max_request_bytes: 200
+    max_tokens: 100
 routing:
   attempts_per_target: 1
   backoff: 1ms
@@ -64,6 +69,7 @@ func newGateway(t *testing.T) *gateway {
 	t.Setenv("TEST_KEY_PAYMENTS", "sk-payments")
 	t.Setenv("TEST_KEY_RESEARCH", "sk-research")
 	t.Setenv("TEST_KEY_TINY", "sk-tiny")
+	t.Setenv("TEST_KEY_CAPPED", "sk-capped")
 	cfg, err := config.Parse([]byte(testConfig))
 	if err != nil {
 		t.Fatal(err)
@@ -246,4 +252,38 @@ func TestBadRequests(t *testing.T) {
 		t.Errorf("healthz: %v", err)
 	}
 	_ = resp.Body.Close()
+}
+
+func TestTeamRequestLimits(t *testing.T) {
+	g := newGateway(t)
+
+	// Within both limits.
+	if resp, raw := g.post(t, "sk-capped", chatBody("fast", "hi", `"max_tokens":50`)); resp.StatusCode != http.StatusOK {
+		t.Fatalf("within limits: %d %s", resp.StatusCode, raw)
+	}
+
+	// Asking for more output tokens than the team allows.
+	resp, raw := g.post(t, "sk-capped", chatBody("fast", "hi", `"max_tokens":500`))
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(raw, "max_tokens_exceeded") {
+		t.Errorf("max_tokens over limit: %d %s", resp.StatusCode, raw)
+	}
+
+	// A body over the team's 200-byte limit, though well under the gateway-wide one.
+	big := chatBody("fast", strings.Repeat("x", 300))
+	resp, raw = g.post(t, "sk-capped", big)
+	if resp.StatusCode != http.StatusRequestEntityTooLarge || !strings.Contains(raw, "200-byte limit") {
+		t.Errorf("body over team limit: %d %s", resp.StatusCode, raw)
+	}
+
+	// Teams without limits are unaffected.
+	if resp, raw := g.post(t, "sk-payments", big); resp.StatusCode != http.StatusOK {
+		t.Errorf("unlimited team: %d %s", resp.StatusCode, raw)
+	}
+
+	metrics := g.metrics(t)
+	for _, reason := range []string{"max_tokens", "body_too_large"} {
+		if !strings.Contains(metrics, `reason="`+reason+`",team="capped"`) {
+			t.Errorf("missing rejection metric for %s", reason)
+		}
+	}
 }
