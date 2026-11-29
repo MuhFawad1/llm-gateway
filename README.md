@@ -124,6 +124,8 @@ spreading, a NetworkPolicy (clients by namespace label; the admin port only for
 `monitoring`) and an optional ServiceMonitor. It refuses to render without a gateway
 config. Each config gets its own immutable ConfigMap, named after a hash of its content,
 so a canary or a rollback never hands one ReplicaSet's pods another's config (ADR 0005).
+Terminating pods keep serving for five seconds while they leave the Service endpoints,
+then drain in-flight requests (ADR 0006).
 
 ## Metrics
 
@@ -148,6 +150,7 @@ so a canary or a rollback never hands one ReplicaSet's pods another's config (AD
 | [0003](docs/adr/0003-in-memory-limits.md) | In-memory limits per replica now; a shared store for multi-replica exactness |
 | [0004](docs/adr/0004-redact-before-egress.md) | Redact or block personal data before it leaves the network |
 | [0005](docs/adr/0005-config-per-revision.md) | One immutable ConfigMap per config, so rollbacks restore config too |
+| [0006](docs/adr/0006-drain-before-shutdown.md) | Keep serving for a few seconds after termination starts |
 
 ## Current limits
 

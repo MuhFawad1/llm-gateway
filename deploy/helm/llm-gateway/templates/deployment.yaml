@@ -16,6 +16,7 @@ spec:
         {{- with .Values.podLabels }}{{ toYaml . | nindent 8 }}{{- end }}
     spec:
       serviceAccountName: {{ include "llm-gateway.fullname" . }}
+      terminationGracePeriodSeconds: {{ add .Values.shutdownDelaySeconds 40 }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -46,6 +47,11 @@ spec:
             httpGet: {path: /readyz, port: admin}
           livenessProbe:
             httpGet: {path: /healthz, port: admin}
+          {{- if .Values.shutdownDelaySeconds }}
+          lifecycle:
+            preStop:
+              sleep: {seconds: {{ .Values.shutdownDelaySeconds }}}
+          {{- end }}
           resources: {{- toYaml .Values.resources | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
