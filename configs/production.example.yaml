@@ -1,0 +1,83 @@
+# Claude on three clouds plus Azure OpenAI and a self-hosted model, behind one API.
+# Credentials never live in this file:
+#   - Claude API: ANTHROPIC_API_KEY
+#   - Bedrock: the AWS credential chain (EKS Pod Identity in-cluster)
+#   - Vertex AI: Application Default Credentials (GKE Workload Identity in-cluster)
+#   - Azure OpenAI: AZURE_OPENAI_API_KEY (or swap to Entra ID tokens behind a proxy)
+#   - Team keys: one environment variable per team, synced from the secret manager
+listen: ":8080"
+admin_listen: ":9090"
+request_timeout: 120s
+
+providers:
+  claude-api:
+    type: anthropic
+    platform: api
+    api_key_env: ANTHROPIC_API_KEY
+  claude-bedrock:
+    type: anthropic
+    platform: bedrock
+    region: ${AWS_REGION:-us-east-1}
+  claude-vertex:
+    type: anthropic
+    platform: vertex
+    region: global
+    project: ${GOOGLE_CLOUD_PROJECT}
+  azure-openai:
+    type: openai
+    base_url: ${AZURE_OPENAI_ENDPOINT}/openai/v1
+    auth: {type: api_key_header, header: api-key, env: AZURE_OPENAI_API_KEY}
+  vllm:
+    type: openai
+    base_url: http://vllm.inference.svc.cluster.local:8000/v1
+    auth: {type: none}
+
+models:
+  claude-opus:            # primary on the Claude API, then the same model on Bedrock and Vertex AI
+    targets:
+      - {provider: claude-api, model: claude-opus-5-5}
+      - {provider: claude-bedrock, model: anthropic.claude-opus-5-5}
+      - {provider: claude-vertex, model: claude-opus-5-5}
+  claude-haiku:
+    targets:
+      - {provider: claude-api, model: claude-haiku-5-5}
+      - {provider: claude-bedrock, model: anthropic.claude-haiku-5-5}
+  azure-gpt:
+    targets:
+      - {provider: azure-openai, model: ${AZURE_OPENAI_DEPLOYMENT}}
+  self-hosted:
+    targets:
+      - {provider: vllm, model: ${VLLM_MODEL:-served-model}}
+  auto:                   # short, tool-free prompts go to the cheaper model
+    route: {simple: claude-haiku, complex: claude-opus, max_simple_prompt_tokens: 1500}
+
+pricing:                  # USD per million tokens; set your contract rates
+  claude-opus-5-5:            {input: 4.00, output: 20.00}
+  anthropic.claude-opus-5-5:  {input: 4.00, output: 20.00}
+  claude-haiku-5-5:           {input: 0.10, output: 0.50}
+  anthropic.claude-haiku-5-5: {input: 0.10, output: 0.50}
+
+teams:
+  payments:
+    key_env: GATEWAY_KEY_PAYMENTS
+    models: [claude-opus, claude-haiku, auto]
+    requests_per_minute: 600
+    daily_token_budget: 20000000
+    monthly_budget_usd: 5000
+    pii: redact
+  fraud-analytics:
+    key_env: GATEWAY_KEY_FRAUD
+    models: [claude-opus, self-hosted]
+    requests_per_minute: 300
+    pii: block           # raw card data must never reach a model
+  platform:
+    key_env: GATEWAY_KEY_PLATFORM
+    models: ["*"]
+    requests_per_minute: 120
+
+routing:
+  attempts_per_target: 2
+  backoff: 250ms
+  breaker: {failure_threshold: 5, cooldown: 30s}
+
+cache: {enabled: true, ttl: 10m, max_entries: 50000}

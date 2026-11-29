@@ -1,0 +1,56 @@
+# Offline demo: every upstream is a mock, so this runs with no cloud credentials.
+#   go run ./cmd/llm-gateway -config configs/demo.yaml
+#   curl -s localhost:8080/v1/chat/completions -H 'Authorization: Bearer sk-demo-payments' \
+#     -d '{"model":"claude-opus","messages":[{"role":"user","content":"Status of txn_1001?"}]}'
+# The "claude-api" mock fails its first two calls, so the first requests show fallback to
+# Bedrock. The demo keys below are for this file only; real teams use key_env.
+listen: ":8080"
+admin_listen: ":9090"
+
+providers:
+  claude-api:     {type: mock, fail_first: 2}
+  claude-bedrock: {type: mock}
+  claude-vertex:  {type: mock}
+  azure-openai:   {type: mock}
+
+models:
+  claude-opus:
+    targets:
+      - {provider: claude-api, model: claude-opus-5-5}
+      - {provider: claude-bedrock, model: anthropic.claude-opus-5-5}
+      - {provider: claude-vertex, model: claude-opus-5-5}
+  claude-haiku:
+    targets:
+      - {provider: claude-api, model: claude-haiku-5-5}
+      - {provider: claude-vertex, model: claude-haiku-5-5}
+  azure-gpt:
+    targets:
+      - {provider: azure-openai, model: my-azure-deployment}
+  auto:
+    route: {simple: claude-haiku, complex: claude-opus, max_simple_prompt_tokens: 1500}
+
+pricing:
+  claude-opus-5-5:           {input: 4.00, output: 20.00}
+  anthropic.claude-opus-5-5: {input: 4.00, output: 20.00}
+  claude-haiku-5-5:          {input: 0.10, output: 0.50}
+
+teams:
+  payments:
+    key_sha256: 7d8828bb3da29dd8df70ebec6b32c0e913a52ca07e4b30b87ce53228c35ae725 # sk-demo-payments
+    models: [claude-opus, claude-haiku, auto]
+    requests_per_minute: 60
+    daily_token_budget: 200000
+    monthly_budget_usd: 50
+    pii: redact
+  research:
+    key_sha256: 556df7c4bcd0c781337b3dcad1ec8131cfeb417f6acf7ec293e190d6f55f0e13 # sk-demo-research
+    models: ["*"]
+    requests_per_minute: 30
+    pii: block
+
+routing:
+  attempts_per_target: 1
+  backoff: 100ms
+  breaker: {failure_threshold: 5, cooldown: 30s}
+
+cache: {enabled: true, ttl: 5m, max_entries: 1000}
