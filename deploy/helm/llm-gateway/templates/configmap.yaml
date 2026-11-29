@@ -1,0 +1,9 @@
+{{- if not .Values.config }}{{ fail "set .Values.config: the gateway configuration (see configs/production.example.yaml)" }}{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "llm-gateway.fullname" . }}
+  labels: {{- include "llm-gateway.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- toYaml .Values.config | nindent 4 }}

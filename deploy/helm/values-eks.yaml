@@ -1,0 +1,18 @@
+# Amazon EKS: Claude on Bedrock first. The pod's IAM role comes from EKS Pod Identity
+# (aws_eks_pod_identity_association in Terraform), so the SDK's default credential chain
+# signs Bedrock requests with no keys in the cluster.
+serviceMonitor: {enabled: true}
+config:
+  providers:
+    claude-bedrock: {type: anthropic, platform: bedrock, region: us-east-1}
+    claude-api: {type: anthropic, platform: api, api_key_env: ANTHROPIC_API_KEY}
+  models:
+    claude-opus:
+      targets:
+        - {provider: claude-bedrock, model: anthropic.claude-opus-5-5}
+        - {provider: claude-api, model: claude-opus-5-5}
+  pricing:
+    anthropic.claude-opus-5-5: {input: 4.00, output: 20.00}
+    claude-opus-5-5: {input: 4.00, output: 20.00}
+  teams:
+    payments: {key_env: GATEWAY_KEY_PAYMENTS, models: [claude-opus], requests_per_minute: 600, pii: redact}

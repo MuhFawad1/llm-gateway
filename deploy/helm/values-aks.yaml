@@ -1,0 +1,24 @@
+# Azure AKS: Azure OpenAI first, Claude API as fallback. Microsoft Entra Workload ID binds
+# the service account to a user-assigned managed identity (pod label + client-id annotation).
+serviceAccount:
+  annotations:
+    azure.workload.identity/client-id: 00000000-0000-0000-0000-000000000000
+podLabels:
+  azure.workload.identity/use: "true"
+serviceMonitor: {enabled: true}
+config:
+  providers:
+    azure-openai:
+      type: openai
+      base_url: https://acme-ai.openai.azure.com/openai/v1
+      auth: {type: api_key_header, header: api-key, env: AZURE_OPENAI_API_KEY}
+    claude-api: {type: anthropic, platform: api, api_key_env: ANTHROPIC_API_KEY}
+  models:
+    assistant:
+      targets:
+        - {provider: azure-openai, model: assistant-deployment}
+        - {provider: claude-api, model: claude-opus-5-5}
+  pricing:
+    claude-opus-5-5: {input: 4.00, output: 20.00}
+  teams:
+    payments: {key_env: GATEWAY_KEY_PAYMENTS, models: [assistant], requests_per_minute: 600, pii: redact}
