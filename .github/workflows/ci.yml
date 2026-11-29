@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (race) and validate configs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -race -count=1 -coverprofile=coverage.out ./...
+      - name: Coverage summary
+        run: go tool cover -func=coverage.out | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Validate example configs
+        env:
+          GOOGLE_CLOUD_PROJECT: example
+          AZURE_OPENAI_ENDPOINT: https://example.openai.azure.com
+          AZURE_OPENAI_DEPLOYMENT: example
+        run: |
+          go run ./cmd/llm-gateway -check -config configs/demo.yaml
+          go run ./cmd/llm-gateway -check -config configs/production.example.yaml
+
+  lint:
+    name: golangci-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+
+  vulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
+        with:
+          go-version-file: go.mod
+
+  helm:
+    name: Helm chart (EKS, AKS, GKE values)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Install kubeconform
+        env:
+          VERSION: v0.8.0
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSfL "https://github.com/yannh/kubeconform/releases/download/${VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/bin" kubeconform
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Lint and validate every cloud's values
+        run: |
+          for cloud in eks aks gke; do
+            echo "::group::${cloud}"
+            helm lint deploy/helm/llm-gateway -f "deploy/helm/values-${cloud}.yaml"
+            helm template gw deploy/helm/llm-gateway -f "deploy/helm/values-${cloud}.yaml" \
+              | kubeconform -strict -summary -schema-location default \
+                -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+            echo "::endgroup::"
+          done
+      - name: Chart refuses to render without a gateway config
+        run: |
+          if helm template gw deploy/helm/llm-gateway >/dev/null 2>&1; then
+            echo "::error::chart rendered with an empty config"; exit 1
+          fi
+
+  image:
+    name: Image build, smoke test, scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: llm-gateway:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test the demo config
+        run: |
+          docker run -d --name gw -p 8080:8080 -p 9090:9090 llm-gateway:ci
+          for _ in $(seq 1 20); do curl -sf localhost:9090/readyz && break; sleep 0.5; done
+          curl -sf -D headers.txt localhost:8080/v1/chat/completions \
+            -H 'Authorization: Bearer sk-demo-payments' \
+            -d '{"model":"claude-opus","messages":[{"role":"user","content":"ping"}]}'
+          grep -i '^x-llm-gateway-target: claude-bedrock/' headers.txt  # first call falls back
+          curl -sf localhost:9090/metrics | grep 'llm_gateway_fallbacks_total'
+          docker logs gw | tail -3
+      - name: Scan image (block fixable critical vulnerabilities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: llm-gateway:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
