@@ -2,8 +2,8 @@ apiVersion: v2
 name: llm-gateway
 description: OpenAI-compatible LLM gateway with routing, fallback, budgets and PII redaction
 type: application
-version: 0.1.3
-appVersion: "0.1.3"
+version: 0.1.4
+appVersion: "0.1.4"
 home: https://github.com/MuhFawad1/llm-gateway
 sources:
   - https://github.com/MuhFawad1/llm-gateway
@@ -17,7 +17,7 @@ annotations:
   # CI fails if this tag drifts from appVersion.
   artifacthub.io/images: |
     - name: llm-gateway
-      image: ghcr.io/muhfawad1/llm-gateway:0.1.3
+      image: ghcr.io/muhfawad1/llm-gateway:0.1.4
   artifacthub.io/links: |
     - name: Source
       url: https://github.com/MuhFawad1/llm-gateway
