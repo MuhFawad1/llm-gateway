@@ -3,7 +3,7 @@
 [![CI](https://github.com/MuhFawad1/llm-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhFawad1/llm-gateway/actions/workflows/ci.yml)
 ![Go](https://img.shields.io/badge/go-1.27-00ADD8)
 ![Upstreams](https://img.shields.io/badge/upstreams-Claude%20API%20%7C%20Bedrock%20%7C%20Vertex%20AI%20%7C%20Azure%20OpenAI%20%7C%20vLLM-informational)
-[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/llm-gateway)](https://artifacthub.io/packages/search?repo=llm-gateway)
+[![Artifact Hub](https://img.shields.io/badge/Artifact%20Hub-llm--gateway-2D4857?labelColor=417598&logo=artifacthub&logoColor=white)](https://artifacthub.io/packages/helm/helm-charts1/llm-gateway)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 An OpenAI-compatible gateway in front of Claude (on the Claude API, Amazon Bedrock and
