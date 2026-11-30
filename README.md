@@ -119,7 +119,7 @@ helm install llm-gateway oci://ghcr.io/muhfawad1/charts/llm-gateway \
 To check the chart's signature first:
 
 ```bash
-cosign verify ghcr.io/muhfawad1/charts/llm-gateway:0.1.3 \
+cosign verify ghcr.io/muhfawad1/charts/llm-gateway:0.1.4 \
   --certificate-identity-regexp '^https://github.com/MuhFawad1/llm-gateway/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
