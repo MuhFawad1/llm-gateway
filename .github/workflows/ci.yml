@@ -95,6 +95,14 @@ jobs:
           [ "$(render | yq '.containers[0].lifecycle.preStop.sleep.seconds')" = "5" ]
           [ "$(render | yq '.terminationGracePeriodSeconds')" = "45" ]
           [ "$(render --set shutdownDelaySeconds=0 | yq '.containers[0].lifecycle')" = "null" ]
+      - name: Artifact Hub image annotation matches the app version
+        run: |
+          chart=deploy/helm/llm-gateway/Chart.yaml
+          app=$(yq '.appVersion' "$chart")
+          image=$(yq '.annotations."artifacthub.io/images"' "$chart" | yq '.[0].image')
+          if [ "$image" != "ghcr.io/muhfawad1/llm-gateway:${app}" ]; then
+            echo "artifacthub.io/images says ${image}, appVersion is ${app}"; exit 1
+          fi
       - name: Chart refuses to render without a gateway config
         run: |
           if helm template gw deploy/helm/llm-gateway >/dev/null 2>&1; then
