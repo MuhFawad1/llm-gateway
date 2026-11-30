@@ -1,7 +1,8 @@
 name: Release
 
 # On a version tag: multi-arch image (cross-compiled, no emulation) with SBOM and
-# provenance, signed keylessly with Sigstore; the Helm chart is attached to the release.
+# provenance, signed keylessly with Sigstore. The Helm chart is pushed to GHCR as a signed
+# OCI artifact and attached to the release.
 
 on:
   push:
@@ -60,13 +61,27 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
-      - name: Package chart and publish release
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Package the chart
+        run: helm package deploy/helm/llm-gateway --destination dist
+      - name: Push the chart to GHCR as an OCI artifact and sign its digest
+        env:
+          ACTOR: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
+          out=$(helm push dist/llm-gateway-*.tgz oci://ghcr.io/muhfawad1/charts 2>&1)
+          echo "$out"
+          digest=$(echo "$out" | awk '/^Digest:/ {print $2}')
+          test -n "$digest"
+          cosign sign --yes "ghcr.io/muhfawad1/charts/llm-gateway@${digest}"
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: |
-          helm package deploy/helm/llm-gateway --destination dist
-          gh release create "$TAG" dist/*.tgz --generate-notes --verify-tag --title "$TAG"
+        run: gh release create "$TAG" dist/*.tgz --generate-notes --verify-tag --title "$TAG"

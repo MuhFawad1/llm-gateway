@@ -2,5 +2,24 @@ apiVersion: v2
 name: llm-gateway
 description: OpenAI-compatible LLM gateway with routing, fallback, budgets and PII redaction
 type: application
-version: 0.1.2
-appVersion: "0.1.2"
+version: 0.1.3
+appVersion: "0.1.3"
+home: https://github.com/MuhFawad1/llm-gateway
+sources:
+  - https://github.com/MuhFawad1/llm-gateway
+keywords: [llm, ai-gateway, openai-compatible, claude, bedrock, vertex-ai, finops]
+maintainers:
+  - name: Muhammad Fawad
+    url: https://fawad.cloud
+annotations:
+  artifacthub.io/license: MIT
+  artifacthub.io/category: ai-machine-learning
+  # CI fails if this tag drifts from appVersion.
+  artifacthub.io/images: |
+    - name: llm-gateway
+      image: ghcr.io/muhfawad1/llm-gateway:0.1.3
+  artifacthub.io/links: |
+    - name: Source
+      url: https://github.com/MuhFawad1/llm-gateway
+    - name: Architecture decisions
+      url: https://github.com/MuhFawad1/llm-gateway/tree/main/docs/adr

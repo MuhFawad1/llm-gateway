@@ -108,9 +108,23 @@ Check a file with `llm-gateway -check -config <file>`.
 
 ## Deploy on EKS, AKS or GKE
 
+The chart is published to GHCR as a signed OCI artifact. Start from your cloud's values file
+in `deploy/helm/`, and add `--version` to pin a release:
+
 ```bash
-helm install llm-gateway deploy/helm/llm-gateway -f deploy/helm/values-eks.yaml   # or values-aks / values-gke
+helm install llm-gateway oci://ghcr.io/muhfawad1/charts/llm-gateway \
+  -f deploy/helm/values-eks.yaml   # or values-aks / values-gke
 ```
+
+To check the chart's signature first:
+
+```bash
+cosign verify ghcr.io/muhfawad1/charts/llm-gateway:0.1.3 \
+  --certificate-identity-regexp '^https://github.com/MuhFawad1/llm-gateway/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+From a clone, `deploy/helm/llm-gateway` works in place of the OCI reference.
 
 | | EKS | AKS | GKE |
 |---|---|---|---|
@@ -182,7 +196,8 @@ make chart   # helm lint for every cloud
 CI runs tests with the race detector, golangci-lint, govulncheck, Helm lint and
 kubeconform for each cloud, and a container smoke test that checks fallback. It also
 blocks fixable critical CVEs with Trivy. Releases publish multi-arch images signed with
-cosign, with SBOM and provenance, and attach the packaged chart.
+cosign, with SBOM and provenance. The chart is pushed to GHCR as a signed OCI artifact and
+attached to the release.
 
 ## License
 
