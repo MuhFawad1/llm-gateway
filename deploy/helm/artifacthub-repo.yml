@@ -1,0 +1,4 @@
+# Artifact Hub repository metadata. The artifacthub-metadata workflow pushes this file
+# to oci://ghcr.io/muhfawad1/charts/llm-gateway as the "artifacthub.io" tag; the ID
+# marks the repository as a Verified Publisher. No owners are listed, so no email is published.
+repositoryID: 08b07fe3-e398-4237-ae6a-7857be9c2d3e
