@@ -203,6 +203,30 @@ func TestStreamingWithFallbackBeforeFirstChunk(t *testing.T) {
 	}
 }
 
+func TestTimeToFirstTokenMetric(t *testing.T) {
+	g := newGateway(t)
+	if resp, _ := g.post(t, "sk-payments", chatBody("smart", "stream please", `"stream":true`)); resp.StatusCode != http.StatusOK {
+		t.Fatalf("stream: %d", resp.StatusCode)
+	}
+	// Neither of these sends a chunk, so neither may be observed.
+	g.post(t, "sk-payments", chatBody("fast", "not streamed"))
+	if resp, _ := g.post(t, "sk-research", chatBody("broken", "stream please", `"stream":true`)); resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("broken stream: %d", resp.StatusCode)
+	}
+
+	var series []string
+	for _, line := range strings.Split(g.metrics(t), "\n") {
+		if strings.HasPrefix(line, "llm_gateway_time_to_first_token_seconds_count") {
+			series = append(series, line)
+		}
+	}
+	// Labelled with the target that served the stream after the fallback, not the first one tried.
+	want := `llm_gateway_time_to_first_token_seconds_count{target="secondary/anthropic.claude-opus-5-5",team="payments"} 1`
+	if len(series) != 1 || series[0] != want {
+		t.Errorf("time to first token series:\n%s\nwant only:\n%s", strings.Join(series, "\n"), want)
+	}
+}
+
 func TestCacheForDeterministicRequests(t *testing.T) {
 	g := newGateway(t)
 	body := chatBody("fast", "cache me", `"temperature":0`)

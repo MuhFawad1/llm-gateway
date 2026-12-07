@@ -151,10 +151,15 @@ then drain in-flight requests (ADR 0006).
 | `llm_gateway_tokens_total`, `llm_gateway_cost_usd_total` | team, model (direction) |
 | `llm_gateway_fallbacks_total` | from, to |
 | `llm_gateway_circuit_open_skips_total` | target |
-| `llm_gateway_rejections_total` | team, reason (rpm, daily_tokens, monthly_usd, pii) |
+| `llm_gateway_rejections_total` | team, reason (rpm, daily_tokens, monthly_usd, pii, max_tokens, body_too_large) |
 | `llm_gateway_redactions_total` | team, kind |
 | `llm_gateway_refusal_fallbacks_total` | model |
 | `llm_gateway_cache_lookups_total` | result |
+| `llm_gateway_time_to_first_token_seconds` | team, target |
+
+Time to first token is recorded for streamed requests only. It runs from the moment the gateway
+receives the request to the first chunk it sends, so it includes redaction, limits, retries and any
+fallback: the wait the client actually sees.
 
 ## Design decisions
 
@@ -182,7 +187,6 @@ then drain in-flight requests (ADR 0006).
 - OpenTelemetry tracing with the GenAI semantic conventions, one span per upstream attempt.
 - Per-team authentication with OIDC tokens (Entra ID, Google, AWS IAM Identity Center) alongside API keys.
 - Prompt caching passthrough for Claude (`cache_control`) and cache-hit metrics.
-- Request and response size limits per team, and a streaming time-to-first-token metric.
 - Clean up config ConfigMaps that no ReplicaSet references any more (ADR 0005).
 
 ## Development
