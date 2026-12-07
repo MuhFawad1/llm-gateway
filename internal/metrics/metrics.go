@@ -26,6 +26,7 @@ type Metrics struct {
 	Rejections       *prometheus.CounterVec
 	Redactions       *prometheus.CounterVec
 	Cache            *prometheus.CounterVec
+	TimeToFirstToken *prometheus.HistogramVec
 }
 
 // New creates and registers the collectors.
@@ -66,11 +67,16 @@ func New() *Metrics {
 		Cache: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "llm_gateway_cache_lookups_total", Help: "Response cache lookups.",
 		}, []string{"result"}),
+		TimeToFirstToken: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name:    "llm_gateway_time_to_first_token_seconds",
+			Help:    "Streamed requests: time from the gateway receiving the request to sending the first chunk.",
+			Buckets: []float64{0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 15, 30},
+		}, []string{"team", "target"}),
 	}
 	m.Registry.MustRegister(
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		m.Requests, m.UpstreamRequests, m.UpstreamLatency, m.Tokens, m.CostUSD, m.Fallbacks,
-		m.RefusalFallbacks, m.CircuitSkips, m.Rejections, m.Redactions, m.Cache,
+		m.RefusalFallbacks, m.CircuitSkips, m.Rejections, m.Redactions, m.Cache, m.TimeToFirstToken,
 	)
 	return m
 }

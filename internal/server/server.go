@@ -289,7 +289,9 @@ func (s *Server) stream(ctx context.Context, w http.ResponseWriter, e *event, te
 	chat *openai.ChatRequest, raw map[string]json.RawMessage) {
 	sw := newSSEWriter(w)
 	var result *provider.StreamResult
+	var current string // the target being tried
 	outcome, err := s.router.Do(ctx, chat.Model, chat, func(ctx context.Context, t *router.Target) error {
+		current = t.Name
 		w.Header().Set("X-LLM-Gateway-Target", t.Name) // sent with the first chunk
 		res, err := t.Provider.Stream(ctx, provider.Request{Model: t.Model, Chat: chat, Raw: raw}, sw)
 		if err == nil {
@@ -299,6 +301,11 @@ func (s *Server) stream(ctx context.Context, w http.ResponseWriter, e *event, te
 	}, func() bool { return !sw.Started() })
 	if outcome != nil {
 		e.attempts = outcome.Attempts
+	}
+	// No fallback happens once a chunk is out, so the last target tried is the one that sent it.
+	// Recorded even if the stream breaks later: the first token did reach the client.
+	if first, ok := sw.FirstChunkAt(); ok {
+		s.metrics.TimeToFirstToken.WithLabelValues(team.Name, current).Observe(first.Sub(e.started).Seconds())
 	}
 	if err != nil {
 		if !sw.Started() {

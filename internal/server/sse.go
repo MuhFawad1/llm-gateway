@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/MuhFawad1/llm-gateway/internal/openai"
 )
@@ -11,10 +12,11 @@ import (
 // sseWriter streams chat.completion.chunk events. Headers go out with the first chunk,
 // so until then the router may still fall back to another target.
 type sseWriter struct {
-	mu      sync.Mutex
-	w       http.ResponseWriter
-	flusher http.Flusher
-	started bool
+	mu         sync.Mutex
+	w          http.ResponseWriter
+	flusher    http.Flusher
+	started    bool
+	firstChunk time.Time // when the first upstream chunk was written; zero until then
 }
 
 func newSSEWriter(w http.ResponseWriter) *sseWriter {
@@ -55,7 +57,17 @@ func (s *sseWriter) write(data []byte) error {
 func (s *sseWriter) WriteChunk(data []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.firstChunk.IsZero() {
+		s.firstChunk = time.Now()
+	}
 	return s.write(data)
+}
+
+// FirstChunkAt reports when the first chunk was written, if there was one.
+func (s *sseWriter) FirstChunkAt() (time.Time, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.firstChunk, !s.firstChunk.IsZero()
 }
 
 // Started implements provider.ChunkWriter.
